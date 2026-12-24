@@ -25,7 +25,10 @@ trap cleanup EXIT
 cleanup
 
 echo "building image…"
-DOCKER_BUILDKIT=1 docker build -q -t "$IMAGE" "$ROOT" >/dev/null
+DOCKER_BUILDKIT=1 docker build -q \
+  --build-arg PAM_VERSION=2026.12.1 \
+  --build-arg PAM_REVISION=abc123def456 \
+  -t "$IMAGE" "$ROOT" >/dev/null
 
 docker run -d --name "$NAME" -p "$PORT:8080" \
   -e OAUTH_CLIENT_ID=123-abc.apps.googleusercontent.com \
@@ -61,6 +64,15 @@ assert_single_ct /site.webmanifest application/manifest+json
 assert_single_ct /healthz          text/plain
 assert_single_ct /app.js           application/javascript
 assert_single_ct /styles.css       text/css
+assert_single_ct /version.json     application/json
+
+# The version file must carry the build args verbatim.
+body="$(curl -fsS "$BASE/version.json" 2>/dev/null)"
+if [ "$body" = '{"version":"2026.12.1","revision":"abc123def456"}' ]; then
+  pass=$((pass + 1)); printf 'ok   - /version.json body matches build args\n'
+else
+  fail=$((fail + 1)); printf 'FAIL - /version.json body: got [%s]\n' "$body"
+fi
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

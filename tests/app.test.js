@@ -14,6 +14,7 @@ import {
   readJSON,
   tokenIsFresh,
   nextTheme,
+  versionLabel,
 } from "../public/app.js";
 
 test("escapeHtml escapes every HTML-significant character", () => {
@@ -135,4 +136,17 @@ test("createLimiter propagates rejection without stalling the queue", async () =
 test("nextTheme flips between light and dark", () => {
   assert.equal(nextTheme(true), "light");   // currently dark -> switch to light
   assert.equal(nextTheme(false), "dark");   // currently light -> switch to dark
+});
+
+test("versionLabel formats release and branch builds", () => {
+  assert.deepEqual(versionLabel({ version: "2026.12.1", revision: "abc123def" }), {
+    text: "2026.12.1",
+    url: "https://github.com/schack/pam-approver/releases/tag/2026.12.1",
+  });
+  assert.deepEqual(versionLabel({ version: "main", revision: "1ad48f50e1df" }), {
+    text: "main (1ad48f5)",
+    url: "https://github.com/schack/pam-approver/commit/1ad48f50e1df",
+  });
+  assert.deepEqual(versionLabel({}), { text: "", url: "" });
+  assert.deepEqual(versionLabel(null), { text: "", url: "" });
 });

@@ -130,6 +130,11 @@ entries GHCR lists are the cosign signature and SBOM/provenance attestations,
 **not** images; pull by a real tag or by `@sha256:<digest>`, never the
 `:sha256-…` tag GHCR shows in its install box.
 
+Each image bakes its build identity into `/version.json` (`version` is the
+release CalVer tag on releases, or the branch/PR name otherwise; `revision`
+is the commit SHA). The web UI shows it in the footer, linking to the matching
+GitHub release or commit.
+
 Images are keyless-signed via GitHub OIDC; verify before deploy:
 
 ```bash

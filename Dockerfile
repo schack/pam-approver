@@ -60,6 +60,13 @@ RUN tailwindcss -i tailwind.input.css -o /work/styles.css --minify
 # a pinned Alpine minor strands this line with no update and no warning.
 FROM mirror.gcr.io/library/nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS runtime
 
+# Identity of the build, passed by cd.yml: the GitHub release CalVer tag on
+# releases (e.g. 2026.12.1), otherwise the branch/PR name, plus the commit SHA.
+# Baked into /version.json so the SPA can display the version it is running
+# without any runtime configuration.
+ARG PAM_VERSION=dev
+ARG PAM_REVISION=unknown
+
 # Patch OS packages against the current Alpine repo. The official nginx
 # image is only rebuilt on an nginx release, so it can ship a stale
 # libssl3/libcrypto3 for weeks after Alpine publishes the fix; pinning a
@@ -76,6 +83,11 @@ COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY public/index.html /usr/share/nginx/html/index.html
 COPY public/app.js public/theme-init.js /usr/share/nginx/html/
 COPY --from=assets /work/styles.css /usr/share/nginx/html/styles.css
+
+# Build identity served to the browser (fetched by app.js). Written after the
+# static COPYs so only this tiny layer changes when the version args change.
+RUN printf '{"version":"%s","revision":"%s"}\n' "$PAM_VERSION" "$PAM_REVISION" \
+      > /usr/share/nginx/html/version.json
 
 # Bookmark / home-screen icons + web app manifest (Android add-to-home).
 COPY public/favicon.ico public/favicon-16x16.png public/favicon-32x32.png public/apple-touch-icon.png public/icon-192.png public/icon-512.png public/site.webmanifest /usr/share/nginx/html/
