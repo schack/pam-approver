@@ -128,6 +128,12 @@ jobs:
           # attestation-free build-gate with the plain docker exporter.
           provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
           sbom: ${{ github.event_name != 'pull_request' }}
+          # The runtime stage's `apk upgrade` must never be served from the GHA
+          # cache: a cached layer keeps the old base-image packages forever, so
+          # Alpine security updates (busybox, libssl3, ...) never land in the
+          # image and Trivy alerts stay open. Re-run just the runtime stage on
+          # every build; the assets stage stays cached.
+          no-cache-filter: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
