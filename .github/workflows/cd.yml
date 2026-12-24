@@ -133,7 +133,7 @@ jobs:
           # Alpine security updates (busybox, libssl3, ...) never land in the
           # image and Trivy alerts stay open. Re-run just the runtime stage on
           # every build; the assets stage stays cached.
-          no-cache-filter: runtime
+          no-cache-filters: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
