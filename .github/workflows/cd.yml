@@ -8,6 +8,13 @@ on:
       - main
   release:
     types: [published]
+  # Weekly rebuild on main: Alpine can publish base-image package fixes at any
+  # time, and without a commit there is no build to pick them up. The runtime
+  # stage is rebuilt uncached (see no-cache-filters below) so `apk upgrade`
+  # gets the current repo, and Trivy re-scans. Does not touch releases or
+  # Dependabot PRs; it just republishes `main` / `sha-<sha>` tags.
+  schedule:
+    - cron: "13 7 * * 1"   # Mondays 07:13 UTC (off the hour; after other weekly jobs)
 
 env:
   REGISTRY: ghcr.io
