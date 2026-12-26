@@ -133,7 +133,8 @@ entries GHCR lists are the cosign signature and SBOM/provenance attestations,
 Each image bakes its build identity into `/version.json` (`version` is the
 release CalVer tag on releases, or the branch/PR name otherwise; `revision`
 is the commit SHA). The web UI shows it in the footer, linking to the matching
-GitHub release or commit.
+GitHub release or commit. Local builds without version arguments show `dev`
+without a link.
 
 Images are keyless-signed via GitHub OIDC; verify before deploy:
 

@@ -138,7 +138,7 @@ test("nextTheme flips between light and dark", () => {
   assert.equal(nextTheme(false), "dark");   // currently light -> switch to dark
 });
 
-test("versionLabel formats release and branch builds", () => {
+test("versionLabel formats release, branch, and local builds", () => {
   assert.deepEqual(versionLabel({ version: "2026.12.1", revision: "abc123def" }), {
     text: "2026.12.1",
     url: "https://github.com/schack/pam-approver/releases/tag/2026.12.1",
@@ -147,6 +147,7 @@ test("versionLabel formats release and branch builds", () => {
     text: "main (1ad48f5)",
     url: "https://github.com/schack/pam-approver/commit/1ad48f50e1df",
   });
+  assert.deepEqual(versionLabel({ version: "dev", revision: "" }), { text: "dev", url: "" });
   assert.deepEqual(versionLabel({}), { text: "", url: "" });
   assert.deepEqual(versionLabel(null), { text: "", url: "" });
 });

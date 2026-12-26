@@ -26,7 +26,7 @@ cleanup
 
 echo "building image…"
 DOCKER_BUILDKIT=1 docker build -q \
-  --build-arg PAM_VERSION=2026.12.1 \
+  --build-arg 'PAM_VERSION=feature/"quoted"' \
   --build-arg PAM_REVISION=abc123def456 \
   -t "$IMAGE" "$ROOT" >/dev/null
 
@@ -66,9 +66,9 @@ assert_single_ct /app.js           application/javascript
 assert_single_ct /styles.css       text/css
 assert_single_ct /version.json     application/json
 
-# The version file must carry the build args verbatim.
+# A quote in a Git ref must be escaped in the JSON response.
 body="$(curl -fsS "$BASE/version.json" 2>/dev/null)"
-if [ "$body" = '{"version":"2026.12.1","revision":"abc123def456"}' ]; then
+if [ "$body" = '{"version":"feature/\"quoted\"","revision":"abc123def456"}' ]; then
   pass=$((pass + 1)); printf 'ok   - /version.json body matches build args\n'
 else
   fail=$((fail + 1)); printf 'FAIL - /version.json body: got [%s]\n' "$body"

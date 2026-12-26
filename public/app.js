@@ -146,7 +146,12 @@ async function renderVersion() {
     const el = $("#app-version");
     if (!el || !label.text) return;
     el.textContent = label.text;
-    if (label.url) el.href = label.url;
+    if (label.url) {
+      el.href = label.url;
+      el.target = "_blank";
+      el.rel = "noopener noreferrer";
+      el.classList.add("hover:underline");
+    }
     el.classList.remove("hidden");
   } catch (_) { /* version footer is optional */ }
 }
