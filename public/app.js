@@ -58,6 +58,7 @@ if (typeof document !== "undefined") {
     }
 
     bindUI();
+    void renderVersion();
     whenGsiReady(initTokenClient).catch((e) => showFatal(`Google Identity Services failed to load: ${e.message}`));
   });
 }
@@ -134,6 +135,25 @@ function toggleTheme() {
   try { localStorage.setItem(THEME_KEY, theme); } catch (_) { /* storage blocked */ }
   const btn = $("[data-action=toggle-theme]");
   if (btn) btn.setAttribute("aria-pressed", String(theme === "dark"));
+}
+
+// Footer version stamp, baked into the image as /version.json by the Dockerfile.
+async function renderVersion() {
+  try {
+    const r = await fetch("/version.json", { cache: "no-store" });
+    if (!r.ok) return;
+    const label = versionLabel(await r.json());
+    const el = $("#app-version");
+    if (!el || !label.text) return;
+    el.textContent = label.text;
+    if (label.url) {
+      el.href = label.url;
+      el.target = "_blank";
+      el.rel = "noopener noreferrer";
+      el.classList.add("hover:underline");
+    }
+    el.classList.remove("hidden");
+  } catch (_) { /* version footer is optional */ }
 }
 
 function showLogin() {
@@ -503,6 +523,26 @@ export function shortResource(resource) {
   const id = m[2];
   if (m[1] === "projects") return id;
   return `${m[1].slice(0, -1)} ${id}`;
+}
+
+// Human label + GitHub link for the baked build identity. CalVer versions
+// (e.g. 2026.12.1) link to the release tag; branch/PR builds show the ref and
+// short commit SHA and link to the commit.
+export function versionLabel(info) {
+  const version = info?.version ? String(info.version) : "";
+  const revision = info?.revision ? String(info.revision) : "";
+  if (!version) return { text: "", url: "" };
+  if (/^\d{4}\.\d+\.\d+$/.test(version)) {
+    return {
+      text: version,
+      url: `https://github.com/schack/pam-approver/releases/tag/${encodeURIComponent(version)}`,
+    };
+  }
+  const sha = revision.slice(0, 7);
+  return {
+    text: sha ? `${version} (${sha})` : version,
+    url: revision ? `https://github.com/schack/pam-approver/commit/${encodeURIComponent(revision)}` : "",
+  };
 }
 
 export function formatDuration(seconds) {

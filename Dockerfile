@@ -21,6 +21,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        curl \
        ca-certificates \
+       jq \
     && rm -rf /var/lib/apt/lists/*
 
 # This assets stage runs on $BUILDPLATFORM (the builder), not the target
@@ -43,6 +44,13 @@ COPY tailwind.input.css ./
 COPY public ./public
 
 RUN tailwindcss -i tailwind.input.css -o /work/styles.css --minify
+
+# Build identity passed by cd.yml. Local builds have no revision by default.
+# JSON-encode the values here so the runtime stage doesn't need jq.
+ARG PAM_VERSION=dev
+ARG PAM_REVISION=""
+RUN jq -cn --arg version "$PAM_VERSION" --arg revision "$PAM_REVISION" \
+      '{version: $version, revision: $revision}' > /work/version.json
 
 
 # Runtime: stock nginx alpine-slim, non-root, custom config.
@@ -76,6 +84,7 @@ COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY public/index.html /usr/share/nginx/html/index.html
 COPY public/app.js public/theme-init.js /usr/share/nginx/html/
 COPY --from=assets /work/styles.css /usr/share/nginx/html/styles.css
+COPY --from=assets /work/version.json /usr/share/nginx/html/version.json
 
 # Bookmark / home-screen icons + web app manifest (Android add-to-home).
 COPY public/favicon.ico public/favicon-16x16.png public/favicon-32x32.png public/apple-touch-icon.png public/icon-192.png public/icon-512.png public/site.webmanifest /usr/share/nginx/html/

@@ -117,11 +117,32 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' }}
             type=raw,value=latest,enable=${{ github.event_name == 'release' }}
 
+      # Version string shown by the SPA (baked into /version.json). On a
+      # published release this is the CalVer tag from the GitHub Release; on
+      # branch/PR builds there is no release version, so use the ref name.
+      - name: Set version metadata
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          PR_NUMBER: ${{ github.event.number }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          case "$EVENT" in
+            release) v="$RELEASE_TAG" ;;
+            pull_request) v="pr-$PR_NUMBER" ;;
+            *) v="$REF_NAME" ;;
+          esac
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          build-args: |
+            PAM_VERSION=${{ steps.version.outputs.version }}
+            PAM_REVISION=${{ github.sha }}
           # Multi-arch so the image schedules on amd64 or arm64 GKE node pools.
           # The runtime image has no compiled code (static files on a prebuilt
           # per-arch nginx base), so arm64 adds only emulated filesystem ops,
