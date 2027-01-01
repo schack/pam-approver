@@ -15,6 +15,7 @@ import {
   tokenIsFresh,
   nextTheme,
   versionLabel,
+  collectProjectResults,
 } from "../public/app.js";
 
 test("escapeHtml escapes every HTML-significant character", () => {
@@ -150,4 +151,25 @@ test("versionLabel formats release, branch, and local builds", () => {
   assert.deepEqual(versionLabel({ version: "dev", revision: "" }), { text: "dev", url: "" });
   assert.deepEqual(versionLabel({}), { text: "", url: "" });
   assert.deepEqual(versionLabel(null), { text: "", url: "" });
+});
+
+test("collectProjectResults keeps grants from healthy projects and names failed ones", () => {
+  const g = (id) => ({ grantId: id });
+  const results = [
+    { status: "fulfilled", value: [[g("a"), g("b")], [g("c")]] },
+    { status: "rejected", reason: Object.assign(new Error("boom"), { status: 500 }) },
+    { status: "fulfilled", value: [] },
+  ];
+  const out = collectProjectResults(["p1", "p2", "p3"], results);
+  assert.deepEqual(out.grants.map((x) => x.grantId), ["a", "b", "c"]);
+  assert.deepEqual(out.failedProjects, ["p2"]);
+});
+
+test("collectProjectResults rethrows a 401 instead of masking it", () => {
+  const unauthorized = Object.assign(new Error("unauthorised"), { status: 401 });
+  const results = [
+    { status: "fulfilled", value: [] },
+    { status: "rejected", reason: unauthorized },
+  ];
+  assert.throws(() => collectProjectResults(["p1", "p2"], results), /unauthorised/);
 });
