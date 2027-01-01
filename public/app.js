@@ -270,11 +270,15 @@ async function fetchJson(url, opts = {}) {
   const headers = { Accept: "application/json", ...authHeader(), ...(opts.headers || {}) };
   const r = await fetch(url, { ...opts, headers });
   if (r.status === 401) {
-    // Token rejected. Drop it and bounce to login.
+    // Token rejected. Drop it and bounce to login. Keep status on the error so
+    // callers aggregating project results can tell auth loss from a project
+    // that merely failed.
     sessionStorage.removeItem(TOKEN_KEY);
     state.token = null;
     showLogin();
-    throw new Error("unauthorised");
+    const err = new Error("unauthorised");
+    err.status = 401;
+    throw err;
   }
   if (!r.ok) {
     let msg = `${r.status}`;
@@ -349,7 +353,7 @@ async function listAllPendingGrants() {
   // concurrently, and each project's grant searches are enqueued the moment
   // its entitlements come back — no barrier waiting for the slowest project.
   const limit = createLimiter(PAM_FANOUT);
-  const grantLists = await Promise.all(
+  const results = await Promise.allSettled(
     projects.map((project) =>
       limit(() => listEntitlements(project)).then((entitlements) =>
         Promise.all(
@@ -360,7 +364,30 @@ async function listAllPendingGrants() {
       ),
     ),
   );
-  return grantLists.flat(2).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const { grants, failedProjects } = collectProjectResults(projects, results);
+  return {
+    grants: grants.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)),
+    failedProjects,
+  };
+}
+
+// Fold Promise.allSettled results for one listAllPendingGrants() run into the
+// grants found and the project IDs whose discovery failed. One broken project
+// must not hide the others; a 401 (token rejected) is re-thrown so the caller
+// keeps its sign-in bounce.
+export function collectProjectResults(projects, results) {
+  const grants = [];
+  const failedProjects = [];
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") {
+      for (const projectGrants of r.value) grants.push(...projectGrants);
+    } else if (r.reason?.status === 401) {
+      throw r.reason;
+    } else {
+      failedProjects.push(projects[i]);
+    }
+  });
+  return { grants, failedProjects };
 }
 
 async function actOnGrant(g, action, reason) {
@@ -409,11 +436,16 @@ async function refreshGrants() {
   $("#grants-list").innerHTML = "";
 
   try {
-    const grants = await listAllPendingGrants();
+    const { grants, failedProjects } = await listAllPendingGrants();
     state.grants = grants;
     $("#loading").classList.add("hidden");
+    if (failedProjects.length > 0) {
+      const noun = failedProjects.length === 1 ? "project" : "projects";
+      showError(`Could not load grants for ${noun}: ${failedProjects.join(", ")}`);
+    }
     if (grants.length === 0) {
-      $("#grants-empty").classList.remove("hidden");
+      // Only claim "nothing waiting" when every project actually answered.
+      if (failedProjects.length === 0) $("#grants-empty").classList.remove("hidden");
       return;
     }
     const list = $("#grants-list");
